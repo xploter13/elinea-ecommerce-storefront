@@ -5,7 +5,7 @@ import type { Customer, CustomerAddress, ShippingOption, ShippingProvider, Order
 import type { StorefrontPayload } from '#shared/types/storefront'
 import { useStorefrontCatalog } from '~~/layers/storefront-core/app/composables/useStorefrontCatalog'
 import { useStorefrontCommerce } from '~~/layers/storefront-core/app/composables/useStorefrontCommerce'
-import { checkoutTotal, shippingContext, preferredShippingOption } from '#shared/utils/checkout-shipping'
+import { checkoutTotal, shippingContext, preferredShippingOption, needsShippingReview } from '#shared/utils/checkout-shipping'
 import { paymentMethodsLabel, isValidCpf } from '#shared/utils/checkout-payment'
 import SharedCommerceHeader from './SharedCommerceHeader.vue'
 
@@ -185,6 +185,10 @@ async function continueCheckout() {
     if (paymentMethods.value.length) await navigateTo({ path: `/pagamento/${response.data.id}`, query: { metodo: selectedPaymentMethod.value } })
   } catch (error) {
     submitError.value = errorMessage(error)
+    if (needsShippingReview(error)) {
+      currentStep.value = 2
+      await calculateShipping()
+    }
   } finally {
     saving.value = false
   }

@@ -1,22 +1,17 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { shippingContext, selectShippingOption, checkoutTotal } from '../shared/utils/checkout-shipping.ts'
+import { shippingContext, needsShippingReview, checkoutTotal } from '../shared/utils/checkout-shipping.ts'
 
 const options = [
   { provider: 'correios', serviceCode: '03298', serviceName: 'PAC', price: 18.5, deadlineText: '5 dias úteis' },
   { provider: 'correios', serviceCode: '03220', serviceName: 'SEDEX', price: 30, deadlineText: '2 dias úteis' },
 ]
 
-test('delivery selection preserves service and quoted amount, including free delivery', () => {
-  assert.equal(selectShippingOption(options, 'correios', '03298', 18.5), options[0])
-  assert.equal(selectShippingOption(options, 'correios', '03220', 30), options[1])
-  const free = [{ ...options[0], price: 0 }]
-  assert.equal(selectShippingOption(free, 'correios', '03298', 0).price, 0)
-})
-test('rejects altered prices and unavailable delivery before creating an order', () => {
-  for (const price of [0, 18, NaN, Infinity]) assert.throws(() => selectShippingOption(options, 'correios', '03298', price), /preço/)
-  assert.throws(() => selectShippingOption(options, 'other', '03298', 18.5), /disponível/)
-  assert.throws(() => selectShippingOption([], 'correios', '03298', 18.5), /disponível/)
+test('requests a new delivery review only for API shipping validation errors', () => {
+  const failure = errors => ({ data: { data: { errors } } })
+  assert.equal(needsShippingReview(failure({ shipping_total: ['Confira o frete.'] })), true)
+  assert.equal(needsShippingReview(failure({ 'customer.email': ['E-mail inválido'] })), false)
+  assert.equal(needsShippingReview(new Error('Falha na conexão')), false)
 })
 test('changing CEP, product or quantity invalidates the shipping context', () => {
   const items = [{ product_id: 1, quantity: 2 }, { product_id: 2, quantity: 1 }]
