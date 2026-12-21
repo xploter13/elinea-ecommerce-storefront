@@ -13,9 +13,7 @@ globalThis.createError = details => Object.assign(new Error(details.message), de
 
 async function loadHandler(path) {
   const source = await readFile(new URL(path, import.meta.url), 'utf8')
-  const helperUrl = new URL('../shared/utils/checkout-shipping.ts', import.meta.url).href
   const code = transpileModule(source, { compilerOptions: { module: ModuleKind.ESNext } }).outputText
-    .replace("'../../shared/utils/checkout-shipping'", JSON.stringify(helperUrl))
     .replace("'../../shared/utils/checkout-payment'", JSON.stringify(new URL('../shared/utils/checkout-payment.ts', import.meta.url).href))
   return (await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`)).default
 }
@@ -35,33 +33,39 @@ function fixture() {
   } }
   return { event, calls }
 }
-test('checkout quotes the server cart and creates an order with the verified freight', async () => {
+test('checkout sends the selection once and leaves freight and cart validation to the API', async () => {
   const { event, calls } = fixture()
+  event.body.items = [{ productId: 999, quantity: 1 }]
   const response = await checkout(event)
   assert.equal(event.sessionPersisted, true)
-  assert.deepEqual(calls[0][1].items, [{ productId: 10, quantity: 2 }])
-  assert.equal(calls[1][1].shippingTotal, 18.5)
-  assert.equal(calls[1][1].shippingProvider, 'correios')
-  assert.match(calls[1][1].notes, /PAC \(03298\)/)
-  assert.match(calls[1][1].notes, /Apto 2/)
+  assert.deepEqual(calls.map(([name]) => name), ['order'])
+  const input = calls[0][1]
+  assert.equal(input.items, undefined)
+  assert.equal(input.shippingTotal, 18.5)
+  assert.equal(input.shippingProvider, 'correios')
+  assert.equal(input.shippingServiceCode, '03298')
+  assert.match(input.notes, /Apto 2/)
   assert.equal(response.data.total, 109.5)
 })
-test('checkout rejects changed price or unavailable service without creating an order', async () => {
-  for (const body of [{ shippingTotal: 0 }, { shippingServiceCode: 'unavailable' }]) {
+test('checkout requires a delivery selection and a valid expected amount', async () => {
+  for (const body of [{ shippingTotal: -1 }, { shippingTotal: null }, { shippingServiceCode: '' }]) {
     const { event, calls } = fixture()
     Object.assign(event.body, body)
     await assert.rejects(() => checkout(event), { statusCode: 422 })
-    assert.equal(calls.some(([name]) => name === 'order'), false)
+    assert.equal(calls.length, 0)
   }
 })
-test('checkout rejects empty cart and forwards API validation failure', async () => {
-  const { event, calls } = fixture()
-  event.client.cart.get = async () => ({ items: [] })
-  await assert.rejects(() => checkout(event), { statusCode: 422 })
-  assert.equal(calls.length, 0)
-  const failed = fixture().event
-  failed.client.checkout.createOrder = async () => { throw Object.assign(new Error('E-mail inválido'), { statusCode: 422 }) }
-  await assert.rejects(() => checkout(failed), /E-mail inválido/)
+test('checkout forwards API rejections without retrying the order', async () => {
+  for (const message of ['Carrinho vazio', 'Calcule o frete novamente', 'E-mail inválido']) {
+    const { event } = fixture()
+    let attempts = 0
+    event.client.checkout.createOrder = async () => {
+      attempts++
+      throw Object.assign(new Error(message), { statusCode: 422 })
+    }
+    await assert.rejects(() => checkout(event), { statusCode: 422, message })
+    assert.equal(attempts, 1)
+  }
 })
 test('shipping quote supports current checkout cart and standalone product estimation', async () => {
   const { event, calls } = fixture()
