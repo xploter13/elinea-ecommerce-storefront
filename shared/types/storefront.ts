@@ -7,6 +7,7 @@ export interface StoreSite {
   domain: string | null
   segment: string
   plan_id: number | null
+  online_checkout_enabled?: boolean
   status: string
   billing_status: string | null
   billing_ends_at: string | null
@@ -34,6 +35,11 @@ export interface ProductVariation {
 }
 
 export interface StoreProduct {
+  is_demo?: boolean
+  specifications?: import('@elinea/sdk').ProductSpecification[]
+  faqs?: import('@elinea/sdk').ProductFaq[]
+  demo_reviews?: import('@elinea/sdk').ProductDemoReview[]
+  reviews?: import('@elinea/sdk').ProductDemoReview[]
   id: number
   name: string
   slug: string
@@ -60,6 +66,8 @@ export interface AnalyticsConfiguration {
 }
 
 export interface StorefrontPayload {
+  banners?: import('@elinea/sdk').StorefrontBanner[]
+  blog: { articles: import('@elinea/sdk').BlogArticle[]; currentPage: number; lastPage: number; total: number; unavailable: boolean }
   site: StoreSite
   theme: import('./branding').StorefrontBranding
   products: StoreProduct[]

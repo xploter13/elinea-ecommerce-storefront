@@ -1,9 +1,11 @@
 {
-  "name": "elinea-frontstorage",
+  "name": "elinea-ecommerce-storefront",
   "type": "module",
   "private": true,
   "scripts": {
     "build": "nuxt build",
+    "build:ssr-test": "ELINEA_SSR_TEST_BUILD=1 nuxt build --preset node-listener",
+    "test:ssr": "node --test tests/*-ssr.test.mjs tests/catalog-mode.test.mjs",
     "dev": "nuxt dev",
     "generate": "nuxt generate",
     "preview": "nuxt preview",
@@ -15,13 +17,14 @@
     "@elinea/ui": "file:../elinea-ui",
     "@lucide/vue": "^1.34.0",
     "gsap": "^3.15.0",
-    "nuxt": "^4.5.2",
+    "nuxt": "^4.7.1",
     "vue": "^3.5.41",
     "vue-router": "^5.2.0"
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4.3.3",
     "daisyui": "^5.7.22",
+    "node-mock-http": "^1.0.4",
     "tailwindcss": "^4.3.3",
     "typescript": "~5.9.3",
     "vue-tsc": "^3.3.11"
