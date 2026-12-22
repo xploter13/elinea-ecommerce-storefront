@@ -24,7 +24,7 @@ export function useStorefrontPage(page: StorefrontPage) {
   })
   useHead({
     link: () => data.value?.theme.favicon_url
-      ? [{ rel: 'icon', href: data.value.theme.favicon_url }]
+      ? [{ key: 'favicon', rel: 'icon', href: data.value.theme.favicon_url }]
       : [],
   })
 
